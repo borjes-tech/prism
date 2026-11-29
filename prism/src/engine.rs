@@ -811,7 +811,8 @@ impl SankeyFlow {
 // ---- histogram, box plot -------------------------------------------------------------------
 
 /// The raw values of the first measure's field, not added up: one group for a histogram, one per
-/// value of the first group-by field for a box plot. At most `MAX_VALUES` values are read.
+/// value of the first group-by field for a box plot. At most `MAX_VALUES` values are read, shared
+/// evenly between the groups so none of them vanishes.
 fn run_distribution(plan: &Plan) -> Result<Value> {
     let measure = plan.headline().to_string();
     let body = plan.parsed.measures.get(&measure).and_then(Value::as_object).and_then(|object| object.values().next());
@@ -832,24 +833,38 @@ fn run_distribution(plan: &Plan) -> Result<Value> {
     let filter = plan.filter(false).unwrap_or_else(|| json!({}));
     let mut parts = vec![filter.clone(), json!({ field: { "null": false } })];
     parts.extend(condition);
-    // The kernel applies the source's record rules and hidden fields to `db::find`, as for a drill.
-    let mut find = db::find::<Record>(&plan.source.name).matching(db::Filter::from_json(controls::all_of(parts)));
-    if let Some(group) = group {
-        find = find.order_by(group);
-    }
-    let records = find.limit(MAX_VALUES as u32 + 1).all()?;
-    let truncated = records.len() > MAX_VALUES;
-    let mut groups: Vec<(Value, Vec<f64>)> = Vec::new();
-    for record in records.iter().take(MAX_VALUES) {
-        let Some(value) = record.get(field).and_then(number) else { continue };
-        let raw = group.map_or(Value::Null, |group| record.get(group).cloned().unwrap_or(Value::Null));
-        match groups.iter_mut().find(|(key, _)| key_of(Some(key)) == key_of(Some(&raw))) {
-            Some((_, values)) => values.push(value),
-            None => groups.push((raw, vec![value])),
+    let base = controls::all_of(parts);
+    // Each group with how many values it has, largest first.
+    let (counted, mut truncated): (Vec<(Value, u64)>, bool) = match group {
+        None => (vec![(Value::Null, db::count(&plan.source.name, db::Filter::from_json(base.clone()))?)], false),
+        Some(group) => {
+            let answer = report::query(&json!({
+                "model": plan.source.name,
+                "filter": base,
+                "dimensions": [group],
+                "measures": { "n": "count" },
+                "order": "-n",
+                "limit": plan.spec.limit(),
+            }))?;
+            let rows = rows_of(&answer);
+            let cut = answer.get("total_groups").and_then(Value::as_i64).is_some_and(|groups| groups > rows.len() as i64);
+            let counted = rows.iter().map(|row| (row.get(group).cloned().unwrap_or(Value::Null), row.get("n").and_then(number).unwrap_or(0.0) as u64)).collect();
+            (counted, cut)
         }
+    };
+    let share = MAX_VALUES / counted.len().max(1);
+    let mut groups: Vec<(Value, Vec<f64>)> = Vec::new();
+    for (raw, count) in counted {
+        truncated |= count as usize > share;
+        let filter = match group {
+            None => base.clone(),
+            Some(group) => controls::all_of(vec![base.clone(), if raw.is_null() { json!({ group: { "null": true } }) } else { json!({ group: raw }) }]),
+        };
+        groups.push((raw, read_values(&plan.source.name, &filter, field, share.min(count as usize))?));
     }
     let dims: Vec<Value> = group.map(|group| json!(group)).into_iter().collect();
-    let labels = Labels::build(&plan.source, &dims, &records);
+    let keyed: Vec<Value> = groups.iter().filter_map(|(raw, _)| group.map(|group| json!({ group: raw }))).collect();
+    let labels = Labels::build(&plan.source, &dims, &keyed);
     let groups: Vec<Value> = groups
         .into_iter()
         .map(|(raw, values)| {
@@ -867,6 +882,28 @@ fn run_distribution(plan: &Plan) -> Result<Value> {
         "truncated": truncated,
         "meta": plan.meta(&filter, None),
     }))
+}
+
+/// Up to `cap` values of `field` among the records matching `filter`, read in pages of the
+/// kernel's `db::find` limit. The kernel applies the source's record rules and hidden fields, as
+/// for a drill.
+fn read_values(model: &str, filter: &Value, field: &str, cap: usize) -> Result<Vec<f64>> {
+    const PAGE: usize = 1000;
+    let (mut values, mut read) = (Vec::new(), 0);
+    while read < cap {
+        let want = PAGE.min(cap - read);
+        let page = db::find::<Record>(model)
+            .matching(db::Filter::from_json(filter.clone()))
+            .limit(want as u32)
+            .offset(read as u32)
+            .all()?;
+        read += page.len();
+        values.extend(page.iter().filter_map(|record| record.get(field).and_then(number)));
+        if page.len() < want {
+            break;
+        }
+    }
+    Ok(values)
 }
 
 // ---- table ----------------------------------------------------------------------------------
@@ -1243,9 +1280,25 @@ mod tests {
         }
     }
 
-    /// A kernel with one source; `report::query` answers `rows()` and `db::find` answers
-    /// `records`, cut at the limit asked for, as the kernel would.
+    /// What the stand-in kernel keeps of a `db::find` filter: equality, `null` and `and`.
+    fn matches(record: &Value, filter: &Value) -> bool {
+        let Some(object) = filter.as_object() else { return true };
+        object.iter().all(|(key, wanted)| match (key.as_str(), wanted) {
+            ("and", Value::Array(parts)) => parts.iter().all(|part| matches(record, part)),
+            (_, Value::Object(ops)) => match ops.get("null").and_then(Value::as_bool) {
+                Some(null) => record.get(key).is_none_or(Value::is_null) == null,
+                None => true,
+            },
+            (_, value) => record.get(key) == Some(value),
+        })
+    }
+
+    /// A kernel with one source. `report::query` answers `rows()`, or counts `records` per group
+    /// when asked for `{ n: count }`; `db::find` filters `records` and pages them at most 1 000 at
+    /// a time, as the kernel does.
     fn kernel(records: Vec<Value>) -> MockKernel {
+        let records = std::sync::Arc::new(records);
+        let (for_query, for_count) = (records.clone(), records.clone());
         MockKernel::new()
             .reply("report::sources", |_| {
                 json!({ "ok": true, "data": { "sources": [{ "name": "crm_deal.deal", "fields": [
@@ -1259,13 +1312,33 @@ mod tests {
                 json!({ "ok": true, "plugin": "prism", "function": "run", "organization": "acme", "request_id": "r",
                         "actor": { "kind": "user", "id": "users:a" }, "now": "2026-11-29T10:00:00Z" })
             })
-            .reply("report::query", |_| {
+            .reply("report::query", move |payload| {
+                if payload["measures"] == json!({ "n": "count" }) {
+                    let field = payload["dimensions"][0].as_str().unwrap();
+                    let mut counts: Vec<(Value, u64)> = Vec::new();
+                    for record in for_query.iter().filter(|record| matches(record, &payload["filter"])) {
+                        let raw = record.get(field).cloned().unwrap_or(Value::Null);
+                        match counts.iter_mut().find(|(key, _)| *key == raw) {
+                            Some(entry) => entry.1 += 1,
+                            None => counts.push((raw, 1)),
+                        }
+                    }
+                    counts.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+                    let total_groups = counts.len();
+                    let rows: Vec<Value> = counts.into_iter().take(payload["limit"].as_u64().unwrap() as usize).map(|(raw, n)| json!({ field: raw, "n": n })).collect();
+                    return json!({ "ok": true, "data": { "rows": rows, "total": {}, "total_groups": total_groups } });
+                }
                 let rows: Vec<Value> = rows().into_iter().map(|mut row| { row["n"] = json!(1); row }).collect();
                 json!({ "ok": true, "data": { "rows": rows, "total": { "v": 57.5, "n": 4 }, "total_groups": 4 } })
             })
+            .reply("db::count", move |payload| {
+                json!({ "ok": true, "data": for_count.iter().filter(|record| matches(record, &payload["filter"])).count() })
+            })
             .reply("db::find", move |payload| {
-                let limit = payload["limit"].as_u64().unwrap_or(u64::MAX) as usize;
-                json!({ "ok": true, "data": records.iter().take(limit).cloned().collect::<Vec<_>>() })
+                let limit = payload["limit"].as_u64().unwrap_or(1000).min(1000) as usize;
+                let offset = payload["offset"].as_u64().unwrap_or(0) as usize;
+                let found: Vec<Value> = records.iter().filter(|record| matches(record, &payload["filter"])).skip(offset).take(limit).cloned().collect();
+                json!({ "ok": true, "data": found })
             })
     }
 
@@ -1322,8 +1395,12 @@ mod tests {
         assert!(!card["links"].as_array().unwrap().is_empty());
     }
 
+    fn finds(kernel: &MockKernel) -> Vec<Value> {
+        kernel.calls().into_iter().filter(|(command, _)| command == "db::find").map(|(_, payload)| payload).collect()
+    }
+
     #[test]
-    fn histogram_reads_raw_values_capped_at_five_thousand() {
+    fn histogram_reads_raw_values_in_pages_capped_at_five_thousand() {
         let records: Vec<Value> = (0..6000).map(|i| json!({ "id": format!("d:{i}"), "amount": format!("{i}.50") })).collect();
         let kernel = kernel(records);
         let _installed = kernel.install();
@@ -1334,19 +1411,50 @@ mod tests {
         let values = groups[0]["values"].as_array().unwrap();
         assert_eq!(values.len(), 5000);
         assert_eq!(values[1], 1.5);
+        assert_eq!(values[4999], 4999.5, "pages follow each other");
         assert_eq!(card["truncated"], true);
         assert_eq!(card["measure"], "v");
-        let find = kernel.calls().into_iter().find(|(command, _)| command == "db::find").unwrap().1;
-        assert_eq!(find["model"], "crm_deal.deal");
-        assert!(find["filter"].to_string().contains(r#"{"amount":{"null":false}}"#), "{}", find["filter"]);
+        let finds = finds(&kernel);
+        assert_eq!(finds.len(), 5);
+        assert_eq!(finds[0]["model"], "crm_deal.deal");
+        assert!(finds[0]["filter"].to_string().contains(r#"{"amount":{"null":false}}"#), "{}", finds[0]["filter"]);
     }
 
     #[test]
     fn a_small_histogram_is_not_truncated() {
-        let _installed = kernel(vec![json!({ "amount": 3 }), json!({ "amount": "4.25" })]).install();
+        let _installed = kernel(vec![json!({ "amount": 3 }), json!({ "amount": "4.25" }), json!({ "amount": null })]).install();
         let card = run(&spec("histogram", "", "sum(amount)"), &[]).unwrap();
         assert_eq!(card["groups"][0]["values"], json!([3.0, 4.25]));
         assert_eq!(card["truncated"], false);
+    }
+
+    #[test]
+    fn a_histogram_of_exactly_five_thousand_is_not_truncated() {
+        let _installed = kernel((0..5000).map(|i| json!({ "amount": i })).collect()).install();
+        let card = run(&spec("histogram", "", "sum(amount)"), &[]).unwrap();
+        assert_eq!(card["groups"][0]["values"].as_array().unwrap().len(), 5000);
+        assert_eq!(card["truncated"], false);
+    }
+
+    #[test]
+    fn the_chart_filter_the_controls_and_the_measure_condition_reach_the_records() {
+        let records = vec![
+            json!({ "stage": "s1", "owner": "ann", "won": true, "amount": 1 }),
+            json!({ "stage": "s1", "owner": "ann", "won": false, "amount": 2 }),
+            json!({ "stage": "s1", "owner": "bob", "won": true, "amount": 3 }),
+            json!({ "stage": "s2", "owner": "ann", "won": true, "amount": 4 }),
+        ];
+        let kernel = kernel(records);
+        let _installed = kernel.install();
+        let mut chart = spec("histogram", "", r#"v = sum_if(amount, {"won": true})"#);
+        chart.filter = Some(r#"{"owner": "ann"}"#.into());
+        let control: Control = serde_json::from_value(json!({ "field": "stage", "eq": "s1" })).unwrap();
+        let card = run(&chart, &[control]).unwrap();
+        assert_eq!(card["groups"][0]["values"], json!([1.0]));
+        let filter = finds(&kernel)[0]["filter"].to_string();
+        for part in [r#"{"owner":"ann"}"#, r#"{"stage":"s1"}"#, r#"{"won":true}"#] {
+            assert!(filter.contains(part), "{part} missing from {filter}");
+        }
     }
 
     #[test]
@@ -1363,8 +1471,26 @@ mod tests {
         assert_eq!(groups.len(), 3);
         assert_eq!(groups[0]["key"], "s1");
         assert_eq!(groups[0]["values"], json!([1.0, 2.0]));
-        assert_eq!(groups[2]["name"], "(none)");
+        let none = groups.iter().find(|group| group["name"] == "(none)").unwrap();
+        assert_eq!(none["values"], json!([9.0]));
         assert_eq!(card["dimensions"], json!(["stage"]));
+        assert_eq!(card["truncated"], false);
+    }
+
+    #[test]
+    fn boxplot_shares_the_cap_so_no_group_vanishes() {
+        let records: Vec<Value> = ["s1", "s2", "s3"]
+            .iter()
+            .flat_map(|stage| (0..3000).map(move |i| json!({ "stage": stage, "amount": i })))
+            .collect();
+        let _installed = kernel(records).install();
+        let card = run(&spec("boxplot", "stage", "v = avg(amount)"), &[]).unwrap();
+        let groups = card["groups"].as_array().unwrap();
+        assert_eq!(groups.len(), 3);
+        let sizes: Vec<usize> = groups.iter().map(|group| group["values"].as_array().unwrap().len()).collect();
+        assert!(sizes.iter().all(|size| *size > 0), "{sizes:?}");
+        assert!(sizes.iter().sum::<usize>() <= 5000, "{sizes:?}");
+        assert_eq!(card["truncated"], true);
     }
 
     #[test]

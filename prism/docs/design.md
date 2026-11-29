@@ -89,7 +89,10 @@ The first measure names the field (`sum(amount)`, `avg(amount)`; its `_if` condi
 field and is refused. The records are read with `db::find` under the chart's and the controls' filters, so the
 kernel applies the person's record rules and hidden fields as it does for a drill. Records without a value are
 left out. A histogram has one group; a box plot needs a plain group-by field (not a date grain) and makes one
-group per value. At most 5 000 values are read per card; `truncated` says when there were more. A download lists
+group per value, the `row_limit` largest first (a grouped count through `report::query`). At most 5 000 values are
+read per card, in pages of the kernel's 1 000-record `db::find` limit, and a box plot shares them evenly between
+its groups so none disappears. `truncated` says when some values or groups were left out (counted with `db::count`
+or the grouped count). A download lists
 one row per value, at most 1 000.
 
 ## Folders
