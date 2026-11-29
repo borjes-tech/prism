@@ -6,7 +6,7 @@ person looking at it, and every figure drills down to the records behind it.
 
 | Plugin | What it does |
 |---|---|
-| `prism` | Workbooks, metrics and charts over any installed app's data (number cards with period comparison, goals and better/worse colouring, bar, stacked bar, row, line, area, pie, donut, funnel, map, bubble, flow, table, pivot, heatmap; goal lines). A builder with field pickers and a live preview; charts can be put in folders. Drill-down and Excel/PDF download. |
+| `prism` | Workbooks, metrics and charts over any installed app's data (number cards with period comparison, goals and better/worse colouring, bar, stacked bar, row, line, area, pie, donut, funnel, map, bubble, flow, table, pivot, heatmap, radar, lollipop, word cloud, combo, scatter, treemap, gauge, meter, bullet, alluvial, histogram, box plot; goal lines). A builder with field pickers and a live preview; charts can be put in folders. Drill-down and Excel/PDF download. |
 | `prism_dashboard` | Dashboards: a grid of charts and notes under a filter bar. One date filter steers every chart; pickers apply to the charts that have the field. |
 | `prism_alert` | Alerts: tell me when a number card crosses a line, in the app and by email. Each check runs as its owner, so it never shows more than Prism shows them. |
 | `prism_pack` | Ready-made dashboards for installed apps (CRM sales and leads, helpdesk tickets and SLA, hiring, leave, sales orders, purchasing, stock, general ledger, receivables and cash), yours to copy. |

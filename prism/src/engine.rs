@@ -18,9 +18,12 @@ use crate::source::{self, SourceInfo};
 
 pub const KINDS: &[&str] = &[
     "number", "bar", "stacked_bar", "row", "line", "area", "pie", "donut", "funnel", "map", "bubble", "sankey", "table", "pivot",
-    "heatmap",
+    "heatmap", "radar", "lollipop", "wordcloud", "combo", "scatter", "treemap", "gauge", "meter", "bullet", "alluvial",
+    "histogram", "boxplot",
 ];
-const SPLITTABLE: &[&str] = &["bar", "stacked_bar", "row", "line", "area"];
+const SPLITTABLE: &[&str] = &["bar", "stacked_bar", "row", "line", "area", "radar", "combo"];
+/// The most raw values a histogram or box plot reads.
+const MAX_VALUES: usize = 5000;
 const MAX_SERIES: usize = 8;
 
 /// A chart as stored (or as the builder previews it before it is saved).
@@ -331,11 +334,12 @@ impl Plan {
 pub fn run(spec: &ChartSpec, controls: &[Control]) -> Result<Value> {
     let plan = plan(spec, controls)?;
     let mut card = match plan.kind.as_str() {
-        "number" => run_number(&plan)?,
+        "number" | "gauge" | "meter" | "bullet" => run_number(&plan)?,
         "table" => run_table(&plan)?,
         "pivot" | "heatmap" => run_pivot(&plan)?,
-        "bubble" => run_bubble(&plan)?,
-        "sankey" => run_sankey(&plan)?,
+        "bubble" | "scatter" => run_bubble(&plan)?,
+        "sankey" | "alluvial" => run_sankey(&plan)?,
+        "histogram" | "boxplot" => run_distribution(&plan)?,
         _ => run_series(&plan)?,
     };
     let object = card.as_object_mut().ok_or_else(|| Error::msg("the chart did not produce a result"))?;
@@ -804,6 +808,67 @@ impl SankeyFlow {
     }
 }
 
+// ---- histogram, box plot -------------------------------------------------------------------
+
+/// The raw values of the first measure's field, not added up: one group for a histogram, one per
+/// value of the first group-by field for a box plot. At most `MAX_VALUES` values are read.
+fn run_distribution(plan: &Plan) -> Result<Value> {
+    let measure = plan.headline().to_string();
+    let body = plan.parsed.measures.get(&measure).and_then(Value::as_object).and_then(|object| object.values().next());
+    let (field, condition) = match body {
+        Some(Value::String(field)) => (field.as_str(), None),
+        Some(Value::Object(inner)) => match inner.get("field").and_then(Value::as_str) {
+            Some(field) => (field, inner.get("where").cloned()),
+            None => return Err(Error::msg("this chart shows the values of a field: measure it with sum(amount), avg(amount) or similar")),
+        },
+        _ => return Err(Error::msg("this chart shows the values of a field: measure it with sum(amount), avg(amount) or similar")),
+    };
+    let group = match (plan.kind.as_str(), plan.dims.first()) {
+        ("histogram", _) => None,
+        (_, Some(Value::String(field))) => Some(field.as_str()),
+        (_, Some(_)) => return Err(Error::msg("a box plot groups by a plain field, not by month or year")),
+        (_, None) => return Err(Error::msg("group this box plot by a field, such as `stage`: each value gets a box")),
+    };
+    let filter = plan.filter(false).unwrap_or_else(|| json!({}));
+    let mut parts = vec![filter.clone(), json!({ field: { "null": false } })];
+    parts.extend(condition);
+    // The kernel applies the source's record rules and hidden fields to `db::find`, as for a drill.
+    let mut find = db::find::<Record>(&plan.source.name).matching(db::Filter::from_json(controls::all_of(parts)));
+    if let Some(group) = group {
+        find = find.order_by(group);
+    }
+    let records = find.limit(MAX_VALUES as u32 + 1).all()?;
+    let truncated = records.len() > MAX_VALUES;
+    let mut groups: Vec<(Value, Vec<f64>)> = Vec::new();
+    for record in records.iter().take(MAX_VALUES) {
+        let Some(value) = record.get(field).and_then(number) else { continue };
+        let raw = group.map_or(Value::Null, |group| record.get(group).cloned().unwrap_or(Value::Null));
+        match groups.iter_mut().find(|(key, _)| key_of(Some(key)) == key_of(Some(&raw))) {
+            Some((_, values)) => values.push(value),
+            None => groups.push((raw, vec![value])),
+        }
+    }
+    let dims: Vec<Value> = group.map(|group| json!(group)).into_iter().collect();
+    let labels = Labels::build(&plan.source, &dims, &records);
+    let groups: Vec<Value> = groups
+        .into_iter()
+        .map(|(raw, values)| {
+            let name = match group {
+                Some(group) => labels.label(group, &raw),
+                None => source::humanize(&measure),
+            };
+            json!({ "name": name, "key": raw, "values": values })
+        })
+        .collect();
+    Ok(json!({
+        "groups": groups,
+        "measure": measure,
+        "dimensions": group.into_iter().collect::<Vec<_>>(),
+        "truncated": truncated,
+        "meta": plan.meta(&filter, None),
+    }))
+}
+
 // ---- table ----------------------------------------------------------------------------------
 
 fn run_table(plan: &Plan) -> Result<Value> {
@@ -1163,5 +1228,156 @@ mod tests {
         assert_eq!(labels.label("stage", &json!("crm_stage:zz")), "zz");
         assert_eq!(labels.label("stage", &Value::Null), "(none)");
         assert_eq!(labels.label("active", &json!(true)), "Yes");
+    }
+    // ---- the kinds a card can take, run against a stand-in kernel ----
+
+    use aether_sdk::testing::MockKernel;
+
+    fn spec(kind: &str, dimensions: &str, measures: &str) -> ChartSpec {
+        ChartSpec {
+            kind: Some(kind.into()),
+            source: "crm_deal.deal".into(),
+            dimensions: Some(dimensions.into()),
+            measures: Some(measures.into()),
+            ..ChartSpec::default()
+        }
+    }
+
+    /// A kernel with one source; `report::query` answers `rows()` and `db::find` answers
+    /// `records`, cut at the limit asked for, as the kernel would.
+    fn kernel(records: Vec<Value>) -> MockKernel {
+        MockKernel::new()
+            .reply("report::sources", |_| {
+                json!({ "ok": true, "data": { "sources": [{ "name": "crm_deal.deal", "fields": [
+                    { "name": "stage", "type": "string" },
+                    { "name": "owner", "type": "string" },
+                    { "name": "amount", "type": "decimal" },
+                    { "name": "closed", "type": "date" }
+                ] }] } })
+            })
+            .reply("context::get", |_| {
+                json!({ "ok": true, "plugin": "prism", "function": "run", "organization": "acme", "request_id": "r",
+                        "actor": { "kind": "user", "id": "users:a" }, "now": "2026-11-29T10:00:00Z" })
+            })
+            .reply("report::query", |_| {
+                let rows: Vec<Value> = rows().into_iter().map(|mut row| { row["n"] = json!(1); row }).collect();
+                json!({ "ok": true, "data": { "rows": rows, "total": { "v": 57.5, "n": 4 }, "total_groups": 4 } })
+            })
+            .reply("db::find", move |payload| {
+                let limit = payload["limit"].as_u64().unwrap_or(u64::MAX) as usize;
+                json!({ "ok": true, "data": records.iter().take(limit).cloned().collect::<Vec<_>>() })
+            })
+    }
+
+    #[test]
+    fn series_kinds_answer_categories_and_series() {
+        let _installed = kernel(vec![]).install();
+        for kind in ["radar", "lollipop", "wordcloud", "combo", "treemap"] {
+            let card = run(&spec(kind, "stage", "v = sum(amount)\nn = count"), &[]).unwrap();
+            assert_eq!(card["kind"], kind);
+            assert!(!card["series"].as_array().unwrap().is_empty(), "{kind}");
+            assert!(card["categories"].is_array(), "{kind}");
+        }
+    }
+
+    #[test]
+    fn radar_and_combo_split_by_a_second_field() {
+        let _installed = kernel(vec![]).install();
+        for kind in ["radar", "combo"] {
+            let card = run(&spec(kind, "stage, owner", "v = sum(amount)"), &[]).unwrap();
+            assert_eq!(card["series"].as_array().unwrap().len(), 3, "{kind}: one series per owner");
+        }
+        let treemap = run(&spec("treemap", "stage, owner", "v = sum(amount)"), &[]).unwrap();
+        assert_eq!(treemap["series"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn scatter_places_points_without_a_size() {
+        let _installed = kernel(vec![]).install();
+        let card = run(&spec("scatter", "stage", "v = sum(amount)\nn = count"), &[]).unwrap();
+        assert_eq!(card["kind"], "scatter");
+        assert_eq!(card["points"][0]["size"], Value::Null);
+        assert_eq!(card["axes"]["size"], Value::Null);
+    }
+
+    #[test]
+    fn gauge_meter_and_bullet_answer_readings() {
+        let _installed = kernel(vec![]).install();
+        for kind in ["gauge", "meter", "bullet"] {
+            let mut chart = spec(kind, "", "v = sum(amount)");
+            chart.target = Some(100.0);
+            let card = run(&chart, &[]).unwrap();
+            assert_eq!(card["kind"], kind);
+            assert_eq!(card["readings"][0]["value"], 57.5);
+            assert_eq!(card["progress"], 0.575);
+        }
+    }
+
+    #[test]
+    fn alluvial_answers_nodes_and_links() {
+        let _installed = kernel(vec![]).install();
+        let card = run(&spec("alluvial", "stage, owner", "v = sum(amount)"), &[]).unwrap();
+        assert_eq!(card["kind"], "alluvial");
+        assert!(!card["nodes"].as_array().unwrap().is_empty());
+        assert!(!card["links"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn histogram_reads_raw_values_capped_at_five_thousand() {
+        let records: Vec<Value> = (0..6000).map(|i| json!({ "id": format!("d:{i}"), "amount": format!("{i}.50") })).collect();
+        let kernel = kernel(records);
+        let _installed = kernel.install();
+        let card = run(&spec("histogram", "", "v = sum(amount)"), &[]).unwrap();
+        assert_eq!(card["kind"], "histogram");
+        let groups = card["groups"].as_array().unwrap();
+        assert_eq!(groups.len(), 1);
+        let values = groups[0]["values"].as_array().unwrap();
+        assert_eq!(values.len(), 5000);
+        assert_eq!(values[1], 1.5);
+        assert_eq!(card["truncated"], true);
+        assert_eq!(card["measure"], "v");
+        let find = kernel.calls().into_iter().find(|(command, _)| command == "db::find").unwrap().1;
+        assert_eq!(find["model"], "crm_deal.deal");
+        assert!(find["filter"].to_string().contains(r#"{"amount":{"null":false}}"#), "{}", find["filter"]);
+    }
+
+    #[test]
+    fn a_small_histogram_is_not_truncated() {
+        let _installed = kernel(vec![json!({ "amount": 3 }), json!({ "amount": "4.25" })]).install();
+        let card = run(&spec("histogram", "", "sum(amount)"), &[]).unwrap();
+        assert_eq!(card["groups"][0]["values"], json!([3.0, 4.25]));
+        assert_eq!(card["truncated"], false);
+    }
+
+    #[test]
+    fn boxplot_makes_a_group_per_value_of_the_first_field() {
+        let records = vec![
+            json!({ "stage": "s1", "amount": 1 }),
+            json!({ "stage": "s2", "amount": 5 }),
+            json!({ "stage": "s1", "amount": 2 }),
+            json!({ "stage": null, "amount": 9 }),
+        ];
+        let _installed = kernel(records).install();
+        let card = run(&spec("boxplot", "stage", "v = avg(amount)"), &[]).unwrap();
+        let groups = card["groups"].as_array().unwrap();
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0]["key"], "s1");
+        assert_eq!(groups[0]["values"], json!([1.0, 2.0]));
+        assert_eq!(groups[2]["name"], "(none)");
+        assert_eq!(card["dimensions"], json!(["stage"]));
+    }
+
+    #[test]
+    fn a_distribution_needs_a_measure_that_reads_a_field() {
+        let _installed = kernel(vec![]).install();
+        assert!(run(&spec("histogram", "", "n = count"), &[]).is_err());
+        assert!(run(&spec("boxplot", "", "v = sum(amount)"), &[]).is_err());
+    }
+
+    #[test]
+    fn an_unknown_kind_is_still_refused() {
+        let _installed = kernel(vec![]).install();
+        let error = run(&spec("violin", "stage", "n = count"), &[]).unwrap_err();
+        assert!(error.to_string().contains("not a chart type"));
     }
 }

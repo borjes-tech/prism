@@ -176,7 +176,7 @@ pub fn table_of(card: &Value) -> (Vec<Value>, Vec<Value>) {
                 .unwrap_or_default();
             (columns, rows)
         }
-        "bubble" => {
+        "bubble" | "scatter" => {
             let axes = &card["axes"];
             let mut columns = vec![
                 json!({ "field": "label", "label": card["dimensions"][0] }),
@@ -189,7 +189,7 @@ pub fn table_of(card: &Value) -> (Vec<Value>, Vec<Value>) {
             let rows = card["points"].as_array().cloned().unwrap_or_default();
             (columns, rows.into_iter().map(|point| json!({ "label": point["label"], "x": point["x"], "y": point["y"], "size": point["size"] })).collect())
         }
-        "sankey" => {
+        "sankey" | "alluvial" => {
             let nodes = card["nodes"].as_array().cloned().unwrap_or_default();
             let name = |index: &Value| index.as_u64().and_then(|i| nodes.get(i as usize)).map(|n| n["name"].clone()).unwrap_or(Value::Null);
             let columns = vec![
@@ -203,7 +203,22 @@ pub fn table_of(card: &Value) -> (Vec<Value>, Vec<Value>) {
                 .unwrap_or_default();
             (columns, rows)
         }
-        "number" => {
+        "histogram" | "boxplot" => {
+            let columns = vec![json!({ "field": "group", "label": "" }), json!({ "field": "value", "label": card["measure"] })];
+            let rows = card["groups"]
+                .as_array()
+                .map(|groups| {
+                    groups
+                        .iter()
+                        .flat_map(|g| g["values"].as_array().cloned().unwrap_or_default().into_iter().map(move |v| json!({ "group": g["name"], "value": v })))
+                        // shortcut: report::export refuses more than 1000 rows, so a larger card downloads its first 1000 values.
+                        .take(1000)
+                        .collect()
+                })
+                .unwrap_or_default();
+            (columns, rows)
+        }
+        "number" | "gauge" | "meter" | "bullet" => {
             let columns = vec![
                 json!({ "field": "name", "label": "Measure" }),
                 json!({ "field": "value", "label": "Value" }),
@@ -417,5 +432,25 @@ mod tests {
         let (columns, rows) = table_of(&card);
         assert_eq!(columns.len(), 4);
         assert_eq!(rows[1], json!({ "row": "B", "c0": 3.0, "c1": 4.0, "total": 7.0 }));
+    }
+
+    #[test]
+    fn the_new_kinds_flatten_like_the_cards_they_share_a_shape_with() {
+        let gauge = json!({ "kind": "gauge", "readings": [{ "label": "Value", "value": 5.0 }] });
+        assert_eq!(table_of(&gauge).1[0]["value"], 5.0);
+        let scatter = json!({ "kind": "scatter", "dimensions": ["team", null], "axes": { "x": "A", "y": "B", "size": null }, "points": [{ "label": "N", "x": 1.0, "y": 2.0 }] });
+        assert_eq!(table_of(&scatter).1[0]["y"], 2.0);
+        let alluvial = json!({ "kind": "alluvial", "measure": "n", "nodes": [{ "name": "Web" }, { "name": "Won" }], "links": [{ "source": 0, "target": 1, "value": 4.0 }] });
+        assert_eq!(table_of(&alluvial).1[0]["to"], "Won");
+    }
+
+    #[test]
+    fn a_distribution_flattens_to_one_row_per_value() {
+        let card = json!({ "kind": "boxplot", "measure": "v", "dimensions": ["stage"],
+                           "groups": [{ "name": "Won", "values": [1.0, 2.0] }, { "name": "Lost", "values": [3.0] }] });
+        let (columns, rows) = table_of(&card);
+        assert_eq!(columns.len(), 2);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[2], json!({ "group": "Lost", "value": 3.0 }));
     }
 }

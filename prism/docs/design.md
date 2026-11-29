@@ -38,8 +38,9 @@ Measures: `count`, `sum`, `avg`, `min`, `max`, `count_if(filter)`, `sum_if(field
 cannot do, so every number is the kernel's.
 
 Types: `number`, `bar`, `stacked_bar`, `row`, `line`, `area`, `pie`, `donut`, `funnel`, `map`, `bubble`,
-`sankey`, `table`, `pivot`, `heatmap`. With two groups, bar, stacked bar, row, line and area split the first measure into one series per value of the
-second.
+`sankey`, `table`, `pivot`, `heatmap`, `radar`, `lollipop`, `wordcloud`, `combo`, `scatter`, `treemap`, `gauge`,
+`meter`, `bullet`, `alluvial`, `histogram`, `boxplot`. With two groups, bar, stacked bar, row, line, area, radar and
+combo split the first measure into one series per value of the second.
 
 ## Numbers
 
@@ -70,6 +71,26 @@ Neither adds a query; each is a different way to draw an answer the report engin
   average does not). Each group is a column; a band joins a value to the value beside it, as thick as the
   figure. `row_limit` keeps that many of the largest bands and `truncated` says when some were left out.
   Clicking a node drills into it, clicking a band into both of its ends.
+
+## Kinds that share a shape
+
+Most newer kinds add no query; each draws an answer another kind already gives:
+
+- `radar`, `lollipop`, `wordcloud`, `combo`, `treemap`: the bar chart's categories and series. A combo draws the
+  first series as bars and the rest as lines; a treemap draws the first series.
+- `scatter`: a bubble chart without a size (two measures, one point per group).
+- `gauge`, `meter`, `bullet`: a number card; the first reading is the value, `target` and `progress` the goal.
+- `alluvial`: a flow chart.
+
+## Histogram and box plot
+
+`histogram` and `boxplot` show the spread of a field, so they read the values themselves rather than a total.
+The first measure names the field (`sum(amount)`, `avg(amount)`; its `_if` condition still applies); `count` has no
+field and is refused. The records are read with `db::find` under the chart's and the controls' filters, so the
+kernel applies the person's record rules and hidden fields as it does for a drill. Records without a value are
+left out. A histogram has one group; a box plot needs a plain group-by field (not a date grain) and makes one
+group per value. At most 5 000 values are read per card; `truncated` says when there were more. A download lists
+one row per value, at most 1 000.
 
 ## Folders
 

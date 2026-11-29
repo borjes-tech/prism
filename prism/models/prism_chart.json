@@ -113,6 +113,66 @@
           "id": "opt_jd43wq5u9l",
           "value": "heatmap",
           "label": "Heatmap"
+        },
+        {
+          "id": "opt_vcdk2lmheguvedh32sbq",
+          "value": "radar",
+          "label": "Radar"
+        },
+        {
+          "id": "opt_cquna5amzth2lvco36mf",
+          "value": "lollipop",
+          "label": "Lollipop"
+        },
+        {
+          "id": "opt_nkfexz5uwjnastqoctzh",
+          "value": "wordcloud",
+          "label": "Word cloud"
+        },
+        {
+          "id": "opt_uepogbpqdgxbpe2dner3",
+          "value": "combo",
+          "label": "Combo"
+        },
+        {
+          "id": "opt_7fnes67pgik4k3fxnoan",
+          "value": "scatter",
+          "label": "Scatter"
+        },
+        {
+          "id": "opt_iq2amidrkkqawbqib4pb",
+          "value": "treemap",
+          "label": "Treemap"
+        },
+        {
+          "id": "opt_wbso7hpge6tyqoeqj7fz",
+          "value": "gauge",
+          "label": "Gauge"
+        },
+        {
+          "id": "opt_ayvcyvuefpcbggz35w3z",
+          "value": "meter",
+          "label": "Meter"
+        },
+        {
+          "id": "opt_ag6g2misml6rekxe2nnr",
+          "value": "bullet",
+          "label": "Bullet"
+        },
+        {
+          "id": "opt_z2fvrlgyvqzqrwuinfzw",
+          "value": "alluvial",
+          "label": "Alluvial"
+        },
+        {
+          "id": "opt_gacbijh6wh2uqop3q4os",
+          "value": "histogram",
+          "label": "Histogram"
+        },
+        {
+          "id": "opt_nintuucwcvb6qfvfb2zp",
+          "value": "boxplot",
+          "label": "Box plot"
         }
       ]
     },
