@@ -10,7 +10,7 @@ rises or falls by more than a percentage. Each check runs as the person who made
 what they see in Prism and nothing more. Written in Rust.
 See docs/design.md in this plugin (prism_alert/docs/design.md).
 """
-authors = [{ name = "Aether", email = "hello@aether.local" }]
+authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
 dependencies = ["prism"]
 capabilities = ["db::query", "db::mutate", "plugins::call", "scheduler::enqueue", "scheduler::run_as", "notify::send", "communication::send"]
 access_models = [

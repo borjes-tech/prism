@@ -10,7 +10,7 @@ every chart whatever it calls its date; a select filter applies to the charts wh
 field. Every figure drills down to the records behind it. Written in Rust.
 See docs/design.md in this plugin (prism_dashboard/docs/design.md).
 """
-authors = [{ name = "Aether", email = "hello@aether.local" }]
+authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
 dependencies = ["prism"]
 capabilities = ["db::query", "db::mutate", "plugins::call"]
 access_models = [

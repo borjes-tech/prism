@@ -10,7 +10,7 @@ when its app is installed. Packs belong to nobody and are refreshed whenever the
 make your own copy of a dashboard to change it. Written in Rust.
 See docs/design.md in this plugin (prism_pack/docs/design.md).
 """
-authors = [{ name = "Aether", email = "hello@aether.local" }]
+authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
 dependencies = ["prism", "prism_dashboard"]
 optional_dependencies = ["crm_deal", "crm_lead", "helpdesk_ticket", "helpdesk_sla", "hr_recruitment", "hr_leave", "erp_selling", "erp_procurement", "erp_inventory", "gl", "gl_payment"]
 capabilities = ["plugins::call"]

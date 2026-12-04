@@ -9,7 +9,7 @@ Workbooks hold charts and reusable metrics. A chart reads any model the person m
 kernel's report engine, so record rules and hidden fields apply to every number. Written in Rust.
 See docs/design.md in this plugin (prism/docs/design.md).
 """
-authors = [{ name = "Aether", email = "hello@aether.local" }]
+authors = [{ name = "Börje's Tech", email = "info@borjestech.com" }]
 dependencies = []
 # "*": every installed app's models that have record rules, read as the person (never as a plugin).
 optional_dependencies = ["*"]
