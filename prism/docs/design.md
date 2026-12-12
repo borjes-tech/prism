@@ -39,7 +39,8 @@ cannot do, so every number is the kernel's.
 
 Types: `number`, `bar`, `stacked_bar`, `row`, `line`, `area`, `pie`, `donut`, `funnel`, `map`, `bubble`,
 `sankey`, `table`, `pivot`, `heatmap`, `radar`, `lollipop`, `wordcloud`, `combo`, `scatter`, `treemap`, `gauge`,
-`meter`, `bullet`, `alluvial`, `histogram`, `boxplot`. With two groups, bar, stacked bar, row, line, area, radar and
+`meter`, `bullet`, `alluvial`, `histogram`, `boxplot`. `renderer` picks the chart library for the kinds more than
+one can draw. With two groups, bar, stacked bar, row, line, area, radar and
 combo split the first measure into one series per value of the second.
 
 ## Numbers

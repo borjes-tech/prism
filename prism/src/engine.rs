@@ -16,6 +16,9 @@ use crate::dsl::{self, Parsed};
 use crate::periods;
 use crate::source::{self, SourceInfo};
 
+/// Chart libraries a chart may ask for; the web app ignores one that cannot draw its kind.
+pub const RENDERERS: &[&str] = &["layerchart", "carbon", "tanstack"];
+
 pub const KINDS: &[&str] = &[
     "number", "bar", "stacked_bar", "row", "line", "area", "pie", "donut", "funnel", "map", "bubble", "sankey", "table", "pivot",
     "heatmap", "radar", "lollipop", "wordcloud", "combo", "scatter", "treemap", "gauge", "meter", "bullet", "alluvial",
@@ -61,6 +64,9 @@ pub struct ChartSpec {
     /// A line drawn over a bar, line or area chart: `average`, `median` or `trend`.
     #[serde(default)]
     pub guide: Option<String>,
+    /// The chart library to draw with: `layerchart`, `carbon` or `tanstack`; anything else is the kind's default.
+    #[serde(default)]
+    pub renderer: Option<String>,
     #[serde(default)]
     pub format: Option<String>,
     #[serde(default)]
@@ -352,6 +358,7 @@ pub fn run(spec: &ChartSpec, controls: &[Control]) -> Result<Value> {
     object.insert("currency".into(), json!(spec.currency));
     object.insert("guide".into(), json!(spec.guide.as_deref().filter(|g| ["average", "median", "trend"].contains(g))));
     object.insert("lower_is_better".into(), json!(spec.lower_is_better == Some(true)));
+    object.insert("renderer".into(), json!(spec.renderer.as_deref().filter(|r| RENDERERS.contains(r))));
     if !object.contains_key("target") {
         object.insert("target".into(), json!(spec.target));
     }

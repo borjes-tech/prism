@@ -2,7 +2,7 @@
 name = "prism"
 icon_path = "assets/logo.svg"
 label = "Prism"
-version = "0.2.0"
+version = "0.3.0"
 description = "Workbooks, metrics and charts over any installed app's data."
 long_description = """
 Workbooks hold charts and reusable metrics. A chart reads any model the person may read, through the

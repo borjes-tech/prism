@@ -2,7 +2,7 @@
 name = "prism_pack"
 icon_path = "assets/logo.svg"
 label = "Prism packs"
-version = "0.2.0"
+version = "0.2.1"
 description = "Ready-made dashboards for the apps you have installed, yours to copy and change."
 long_description = """
 A pack is a workbook of charts and a dashboard for one app, such as CRM sales. A pack is offered only
@@ -21,6 +21,82 @@ wasm_file = "out/plugin.wasm"
 name = "seed"
 function = "seed_packs"
 help = "Install the ready-made dashboards of every app that is installed (idempotent)"
+
+# One command per pack: a plugin call has a time limit, and all packs together go over it.
+[[command]]
+name = "seed_crm_sales"
+function = "seed_crm_sales"
+help = "Install the crm_sales pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_crm_leads"
+function = "seed_crm_leads"
+help = "Install the crm_leads pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_helpdesk_tickets"
+function = "seed_helpdesk_tickets"
+help = "Install the helpdesk_tickets pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_helpdesk_sla"
+function = "seed_helpdesk_sla"
+help = "Install the helpdesk_sla pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_hr_hiring"
+function = "seed_hr_hiring"
+help = "Install the hr_hiring pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_hr_leave"
+function = "seed_hr_leave"
+help = "Install the hr_leave pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_erp_sales"
+function = "seed_erp_sales"
+help = "Install the erp_sales pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_erp_purchasing"
+function = "seed_erp_purchasing"
+help = "Install the erp_purchasing pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_erp_stock"
+function = "seed_erp_stock"
+help = "Install the erp_stock pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_gl_activity"
+function = "seed_gl_activity"
+help = "Install the gl_activity pack, if its app is installed (idempotent)"
+on_install = true
+on_upgrade = true
+
+[[command]]
+name = "seed_gl_cash"
+function = "seed_gl_cash"
+help = "Install the gl_cash pack, if its app is installed (idempotent)"
 on_install = true
 on_upgrade = true
 

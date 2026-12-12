@@ -139,6 +139,15 @@ pub fn install_by_code(code: &str) -> Result<Value> {
     install(&pack)
 }
 
+/// One pack, if its app is installed; for the install and upgrade commands.
+pub fn seed_one(code: &str) -> Result<Value> {
+    let pack = packs::find(code).ok_or_else(|| Error::msg(format!("there is no pack `{code}`")))?;
+    if !available(&pack["requires"]) {
+        return Ok(json!({ "skipped": code }));
+    }
+    install(&pack)
+}
+
 /// Every pack whose app is installed. A pack that fails does not stop the others.
 pub fn seed() -> Result<Value> {
     let mut installed = Vec::new();

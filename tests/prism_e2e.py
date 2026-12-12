@@ -312,11 +312,15 @@ check("every chart of the lead pack runs", not broken and len(lead_board["items"
 fork = analyst.call("prism_dashboard", "duplicate_dashboard", {"id": sales[0]["id"]})
 check("a pack dashboard can be forked and keeps its origin", fork["origin"] == "pack:crm_sales" and fork["shared"] is False, fork)
 refused("a pack dashboard cannot be changed by an analyst", lambda: analyst.call("prism_dashboard", "set_dashboard", {"id": sales[0]["id"], "name": "x"}))
-seed = owner.call("prism_pack", "seed_packs", {})
-check("the install seed refreshes every available pack", len(seed["installed"]) == 2 and not seed["failed"], seed)
+# Install and upgrade run one command per pack, so each stays within the plugin call time limit.
+seeded = [owner.call("prism_pack", "seed_" + code, {}) for code in ("crm_sales", "crm_leads", "hr_leave")]
+check("the install commands refresh every available pack", [s.get("pack") for s in seeded] == ["crm_sales", "crm_leads", None] and seeded[2] == {"skipped": "hr_leave"}, seeded)
 
 # ---------------------------------------------------------------------------------------------------------------
 print("11 funnel, heatmap, goals and notes")
+drawn = chart("Drawn by TanStack", "bar", dimensions="owner", measures="deals = count", renderer="tanstack")
+check("a chart's library choice reaches its card", analyst.call("prism", "chart_board", {"id": drawn["id"]})["items"][0]["card"]["renderer"] == "tanstack")
+refused("an unknown chart library is refused", lambda: chart("Bad library", "bar", measures="deals = count", renderer="nope"), ["not a chart library"])
 funnel = chart("Funnel", "funnel", dimensions="owner", measures="deals = count")
 card = analyst.call("prism", "run_chart", {"chart": funnel["id"]})
 check("a funnel is a chart of stages from the largest down", card["kind"] == "funnel" and card["series"][0]["values"] == [3, 3], card)

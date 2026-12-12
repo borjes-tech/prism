@@ -308,6 +308,36 @@
       "help": "For costs and waiting times: a fall counts as good news, and a goal is met by staying under it"
     },
     {
+      "id": "fld_lrsnq7fhag2i3onfyoxl",
+      "name": "renderer",
+      "label": "Chart library",
+      "type": "select",
+      "default": "auto",
+      "help": "The library that draws the chart; Automatic picks the usual one for its type",
+      "options": [
+        {
+          "id": "opt_r4sqstsf4q3clm2cex3z",
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "id": "opt_6qgnpa76dwte4hvdqnkv",
+          "value": "layerchart",
+          "label": "LayerChart"
+        },
+        {
+          "id": "opt_iyr77huhtm4p5fhrc2da",
+          "value": "carbon",
+          "label": "Carbon Charts"
+        },
+        {
+          "id": "opt_tcl7efdbdpvvozrcseuq",
+          "value": "tanstack",
+          "label": "TanStack Charts"
+        }
+      ]
+    },
+    {
       "id": "fld_8dsjv3wwsv",
       "name": "guide",
       "label": "Guide line",

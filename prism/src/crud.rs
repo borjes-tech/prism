@@ -168,7 +168,7 @@ pub fn delete_metric(input: Id) -> Result<Value> {
 
 const CHART_FIELDS: &[&str] = &[
     "name", "folder", "kind", "source", "dimensions", "measures", "filter", "sort", "row_limit", "date_field", "period",
-    "compare", "target", "lower_is_better", "guide", "format", "currency", "description", "info",
+    "compare", "target", "lower_is_better", "guide", "renderer", "format", "currency", "description", "info",
 ];
 
 /// Everything that can be checked without reading data: the type, the text of the measures and
@@ -182,6 +182,11 @@ pub fn check_chart(input: &Value) -> Result<()> {
     if let Some(guide) = text(input, "guide") {
         if !["none", "average", "median", "trend"].contains(&guide) {
             return Err(Error::msg(format!("`{guide}` is not a guide line")));
+        }
+    }
+    if let Some(renderer) = text(input, "renderer") {
+        if renderer != "auto" && !crate::engine::RENDERERS.contains(&renderer) {
+            return Err(Error::msg(format!("`{renderer}` is not a chart library")));
         }
     }
     dsl::parse_dimensions(text(input, "dimensions").unwrap_or(""))?;

@@ -836,3 +836,15 @@ mod tests {
         assert!(find("nope").is_none());
     }
 }
+
+#[cfg(test)]
+mod seed_commands {
+    #[test]
+    fn every_pack_has_an_install_command() {
+        let manifest = include_str!("../plugin.toml");
+        for pack in super::all() {
+            let code = pack["code"].as_str().unwrap();
+            assert!(manifest.contains(&format!("function = \"seed_{code}\"")), "no command for {code}");
+        }
+    }
+}
