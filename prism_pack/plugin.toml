@@ -2,7 +2,7 @@
 name = "prism_pack"
 icon_path = "assets/logo.svg"
 label = "Prism packs"
-version = "0.2.1"
+version = "0.2.2"
 description = "Ready-made dashboards for the apps you have installed, yours to copy and change."
 long_description = """
 A pack is a workbook of charts and a dashboard for one app, such as CRM sales. A pack is offered only
@@ -102,7 +102,7 @@ on_upgrade = true
 
 [app]
 label = "Ready-made"
-icon = "package"
+icon = "layout-template"
 route = "/prism/packs"
 description = "Ready-made Prism dashboards for your installed apps."
 

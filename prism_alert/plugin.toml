@@ -2,7 +2,7 @@
 name = "prism_alert"
 icon_path = "assets/logo.svg"
 label = "Prism alerts"
-version = "0.1.0"
+version = "0.1.1"
 description = "Tell me when a number crosses a line: a notification and an email, checked as you."
 long_description = """
 An alert watches one reading of a Prism number chart and tells its owner when it goes above or below a limit, or
@@ -21,7 +21,7 @@ wasm_file = "out/plugin.wasm"
 
 [app]
 label = "Alerts"
-icon = "bell"
+icon = "bell-ring"
 route = "/prism/alerts"
 description = "Be told when a number crosses a line."
 

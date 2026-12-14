@@ -1,4 +1,4 @@
-<page route="/prism" title="Workbooks" model="prism_workbook" icon="layout-dashboard" sort="1" roles="prism_viewer,prism_analyst,prism_admin">
+<page route="/prism" title="Workbooks" model="prism_workbook" icon="book-open" sort="1" roles="prism_viewer,prism_analyst,prism_admin">
   <view type="list" model="prism_workbook" source="search_workbooks" open="/prism/workbooks/{id}"
         create="/prism/workbooks/new" create_label="New workbook" page_size="25">
     <search fields="name,description"/>

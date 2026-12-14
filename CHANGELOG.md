@@ -2,6 +2,10 @@
 
 Notable changes to Prism, newest first. Dates are commit dates.
 
+## 2026-12-13
+- New sidebar icons for Workbooks, Metrics, Alerts and Ready-made. `prism` 0.3.1, `prism_alert` 0.1.1,
+  `prism_pack` 0.2.2.
+
 ## 2026-12-12
 - A chart can choose its library (LayerChart, Carbon Charts or TanStack Charts); needs Aether 0.4.0. `prism` 0.3.0.
 - Fixed: installing the ready-made packs ran past the plugin call time limit and left no dashboards. Each pack

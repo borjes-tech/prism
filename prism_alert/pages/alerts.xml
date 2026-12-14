@@ -1,4 +1,4 @@
-<page route="/prism/alerts" title="Alerts" model="prism_alert" icon="bell" sort="30" roles="prism_viewer,prism_analyst,prism_admin">
+<page route="/prism/alerts" title="Alerts" model="prism_alert" icon="bell-ring" sort="30" roles="prism_viewer,prism_analyst,prism_admin">
   <view type="list" model="prism_alert" source="search_alerts" open="/prism/alerts/{id}"
         create="/prism/alerts/new" create_label="New alert" page_size="25">
     <search fields="name"/>
