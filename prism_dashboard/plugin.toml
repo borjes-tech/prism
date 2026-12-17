@@ -2,7 +2,8 @@
 name = "prism_dashboard"
 icon_path = "assets/logo.svg"
 label = "Prism dashboards"
-version = "0.1.2"
+version = "0.2.0"
+aether = ">=0.0.1, <=1.0.0"
 description = "Dashboards of Prism charts with shared filters, drill-down and downloads."
 long_description = """
 A dashboard is a grid of Prism charts and number cards under a bar of filters. One date filter steers
@@ -24,7 +25,7 @@ wasm_file = "out/plugin.wasm"
 
 [app]
 label = "Dashboards"
-icon = "layout-dashboard"
+icon = "chart-column"
 route = "/prism/dashboards"
 description = "Dashboards of Prism charts with shared filters and drill-down."
 

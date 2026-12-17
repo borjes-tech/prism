@@ -1,4 +1,4 @@
-<page route="/prism/dashboards" title="Dashboards" model="prism_dashboard" icon="layout-dashboard" sort="1" roles="prism.prism_viewer,prism.prism_analyst,prism.prism_admin">
+<page route="/prism/dashboards" title="Dashboards" model="prism_dashboard" icon="chart-column" menu_children="dashboard_menu" sort="1" roles="prism.prism_viewer,prism.prism_analyst,prism.prism_admin">
   <view type="list" model="prism_dashboard" source="search_dashboards" open="/prism/dashboards/{id}"
         create="/prism/dashboards/new" create_label="New dashboard" page_size="25">
     <search fields="name,description"/>

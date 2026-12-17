@@ -90,6 +90,22 @@ pub fn search_dashboards(input: Search) -> Result<Value> {
     Ok(answer)
 }
 
+/// The sidebar entries under Dashboards, starred first.
+// shortcut: the first 50 by name (starred ones past that are missed); the `All` page has the rest.
+pub fn dashboard_menu() -> Result<Vec<Value>> {
+    let answer = search_dashboards(Search { limit: Some(50), ..Search::default() })?;
+    Ok(answer["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let id = row["id"].as_str()?;
+            let key = id.split_once(':').map_or(id, |(_, key)| key);
+            Some(json!({ "label": row["name"].as_str()?, "href": format!("/prism/dashboards/{key}") }))
+        })
+        .collect())
+}
+
 /// Star a dashboard for the person calling (again is harmless).
 pub fn star_dashboard(input: Id) -> Result<Value> {
     require_viewer()?;

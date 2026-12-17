@@ -2,6 +2,11 @@
 
 Notable changes to Prism, newest first. Dates are commit dates.
 
+## 2026-12-17
+
+- 2026-12-17: `prism_dashboard` 0.2.0: Dashboards opens in the sidebar into All and each dashboard (needs an Aether with `menu_children`), and has a new chart icon.
+- 2026-12-17: `prism` 0.3.2, `prism_alert` 0.1.2, `prism_dashboard` 0.1.3, `prism_pack` 0.2.3: declare the Aether versions they work with (`aether = ">=0.0.1, <=1.0.0"`).
+
 ## 2026-12-13
 - New sidebar icons for Workbooks, Metrics, Alerts and Ready-made. `prism` 0.3.1, `prism_alert` 0.1.1,
   `prism_pack` 0.2.2.

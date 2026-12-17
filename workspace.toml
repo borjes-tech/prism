@@ -1,7 +1,7 @@
 [workspace]
 name = "prism"
 label = "Prism"
-version = "0.1.1"
+version = "0.2.0"
 description = "Business intelligence: pick any model, build charts, metrics and dashboards that follow each person's own access."
 long_description = """
 Prism is the analytics workspace for Aether. Charts and metrics read any installed app's data

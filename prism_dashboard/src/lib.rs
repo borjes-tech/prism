@@ -18,6 +18,7 @@ handler! {
     fn set_dashboard(input: Value) -> Value { crud::set_dashboard(input) }
     fn get_dashboard(input: Id) -> Value { crud::get_dashboard(input) }
     fn search_dashboards(input: Search) -> Value { crud::search_dashboards(input) }
+    fn dashboard_menu(_input: Value) -> Vec<Value> { crud::dashboard_menu() }
     fn star_dashboard(input: Id) -> Value { crud::star_dashboard(input) }
     fn unstar_dashboard(input: Id) -> Value { crud::unstar_dashboard(input) }
     fn delete_dashboard(input: Id) -> Value { crud::delete_dashboard(input) }

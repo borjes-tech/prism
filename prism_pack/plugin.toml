@@ -2,7 +2,8 @@
 name = "prism_pack"
 icon_path = "assets/logo.svg"
 label = "Prism packs"
-version = "0.2.2"
+version = "0.2.3"
+aether = ">=0.0.1, <=1.0.0"
 description = "Ready-made dashboards for the apps you have installed, yours to copy and change."
 long_description = """
 A pack is a workbook of charts and a dashboard for one app, such as CRM sales. A pack is offered only
